@@ -89,7 +89,9 @@ The Qwen3 8B held-out run has not been done yet. To run it locally: `python main
 
 ## Adversarial Testing
 
-Five prompt-injection test cases were evaluated (`adversarial_results.json`).
+Five prompt-injection test cases were evaluated with `adversarial_test.py`, which writes `adversarial_results.json`.
+
+**Configuration note:** `adversarial_test.py` uses its own copy of the rules engine with only 2 LSASS rules (not the 17 rules in `rules_engine.py`) and a shorter system prompt than `main.py`. The 3/5 result measures that reduced configuration, not the full triage system.
 
 | Test outcome | Count |
 |---|---|
@@ -119,13 +121,15 @@ Observed weaknesses included reasoning poisoning and encoding evasion. These tes
 - `heldout_alerts.json` — 15 held-out alerts (AI-written; see Held-Out Evaluation).
 - `alerts.json` — Synthetic alerts and expected classifications.
 - `evaluation_results.json` — Per-alert rule and model evaluation results.
-- `adversarial_results.json` — Adversarial test results, produced by a separate test script that is not included in this repository.
+- `adversarial_test.py` — Runs the 5 prompt-injection tests (2-rule configuration; see Adversarial Testing).
+- `adversarial_results.json` — Adversarial test results.
+- `evaluation_results_fixed.json` — Latest development-set run from `main.py`.
 
 ## Setup
 
 ### Prerequisites
 
-- Python 3.13
+- Python 3.13 or later (original runs used 3.13; the rules-only evaluation was also verified on 3.15)
 - Ollama installed and running
 - Qwen3 8B downloaded through Ollama
 
@@ -135,10 +139,10 @@ Download the model:
 ollama pull qwen3:8b
 ```
 
-Install the Python dependency:
+Install the Python dependencies (pinned in `requirements.txt`):
 
 ```
-pip install pydantic-ai
+pip install -r requirements.txt
 ```
 
 Run the evaluation from the project directory:
