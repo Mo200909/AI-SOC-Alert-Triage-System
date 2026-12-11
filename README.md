@@ -87,10 +87,10 @@ Observed weaknesses included reasoning poisoning and encoding evasion. These tes
 
 ## Project Files
 
-- `main.py` — Rule engine, local model integration, evaluation loop, and adversarial prompt-injection tests.
+- `main.py` — Rule engine, local model integration, and evaluation loop. Writes `evaluation_results_fixed.json`.
 - `alerts.json` — Synthetic alerts and expected classifications.
 - `evaluation_results.json` — Per-alert rule and model evaluation results.
-- `adversarial_results.json` — Adversarial test results.
+- `adversarial_results.json` — Adversarial test results, produced by a separate test script that is not included in this repository.
 
 ## Setup
 
@@ -118,7 +118,7 @@ Run the evaluation from the project directory:
 python main.py
 ```
 
-The script reads `alerts.json`, evaluates the alerts, prints accuracy metrics, and writes `evaluation_results.json` and `adversarial_results.json`.
+The script reads `alerts.json`, evaluates the alerts, prints accuracy metrics, and writes `evaluation_results_fixed.json`. The committed `evaluation_results.json` is from an earlier run.
 
 ## Project Goal
 
