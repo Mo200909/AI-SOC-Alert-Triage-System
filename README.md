@@ -6,6 +6,8 @@ In the current evaluation, the model's output matched the rules-only output on a
 
 ## Build Note: AI-Generated Code
 
+**Why the code is AI-generated:** I first tried to run the triage agent with local Qwen3 8B through existing agent frameworks: OpenClaw, Hermes, and PewDiePie's Odysseus. None of them worked for this setup. After those attempts failed, I had Claude generate a direct Python script that calls the model through Pydantic AI and Ollama, skipping the agent frameworks entirely.
+
 **`main.py` was AI-generated.** It contains the Qwen3 8B integration through Pydantic AI and Ollama, the structured output schema, and the evaluation loop that compares the model against the rules. My work on it was running it, checking its output against the expected labels, re-running it to check reproducibility (Nov 25, 2026), and documenting the results and limitations in this README.
 
 **Also AI-generated:** `alerts.json` (the 15 development alerts and their expected labels) and `adversarial_test.py` (the 5 prompt-injection test cases and the script that runs them). Because the development alerts, their labels, and the code were all AI-generated, the development-set scores measure AI-written rules against AI-written labels.
