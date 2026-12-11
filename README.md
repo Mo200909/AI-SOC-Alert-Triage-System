@@ -8,6 +8,8 @@ In the current evaluation, the model's output matched the rules-only output on a
 
 **`main.py` was AI-generated.** It contains the Qwen3 8B integration through Pydantic AI and Ollama, the structured output schema, and the evaluation loop that compares the model against the rules. My work on it was running it, checking its output against the expected labels, re-running it to check reproducibility (Nov 25, 2026), and documenting the results and limitations in this README.
 
+**Also AI-generated:** `alerts.json` (the 15 development alerts and their expected labels) and `adversarial_test.py` (the 5 prompt-injection test cases and the script that runs them). Because the development alerts, their labels, and the code were all AI-generated, the development-set scores measure AI-written rules against AI-written labels.
+
 **Changes made with Claude (Dec 10–11, 2026):** the 17 rules were moved unchanged from `main.py` into `rules_engine.py`, `main.py` was given an alerts-file argument, `rules_only_eval.py` and `heldout_alerts.json` were written, and this README was corrected and given the held-out evaluation section. Those commits are marked `Co-Authored-By: Claude`.
 
 ## Features
