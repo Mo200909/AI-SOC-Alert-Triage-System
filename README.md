@@ -4,6 +4,12 @@ A local hybrid security alert triage prototype combining deterministic Python ru
 
 In the current evaluation, the model's output matched the rules-only output on all 15 alerts, so no gain from the language model was measured.
 
+## Build Note: AI-Generated Code
+
+**`main.py` was AI-generated.** It contains the Qwen3 8B integration through Pydantic AI and Ollama, the structured output schema, and the evaluation loop that compares the model against the rules. My work on it was running it, checking its output against the expected labels, re-running it to check reproducibility (Nov 25, 2026), and documenting the results and limitations in this README.
+
+**Changes made with Claude (Dec 10–11, 2026):** the 17 rules were moved unchanged from `main.py` into `rules_engine.py`, `main.py` was given an alerts-file argument, `rules_only_eval.py` and `heldout_alerts.json` were written, and this README was corrected and given the held-out evaluation section. Those commits are marked `Co-Authored-By: Claude`.
+
 ## Features
 
 - **Deterministic rule engine:** Uses 17 regular-expression rules to identify suspicious or potentially malicious activity.
