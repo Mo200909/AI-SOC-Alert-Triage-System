@@ -34,9 +34,11 @@ In the current evaluation, the model's output matched the rules-only output on a
 
 The model receives the rules engine's output as context. This is a comparison between deterministic rules and AI-assisted triage with rule context, not a comparison against a separately tested pure-AI baseline.
 
-## Evaluation Results
+## Evaluation Results (development set)
 
-The current 15-alert evaluation (`evaluation_results.json`) reported the following results:
+The rules were written while looking at these 15 alerts, so these numbers measure fit to the development set, not detection ability on new alerts. See the held-out evaluation below.
+
+The 15-alert development evaluation (`evaluation_results.json`) reported the following results:
 
 | Metric | Rules only | Qwen3 8B (with rule context) |
 |---|---|---|
@@ -61,6 +63,30 @@ The full evaluation was re-run. Accuracy metrics were unchanged (14/15, 12/15, 1
 
 Confidence was not stable between runs. In the earlier run, confidence ranged from 0.7 to 0.95. In the latest run, it was 0.95 on all 15 alerts, including all 3 errors. The model's confidence score is not calibrated and should not be used to prioritize alerts.
 
+## Held-Out Evaluation (Dec 11, 2026)
+
+To test whether the rules generalize, 15 new alerts were added in `heldout_alerts.json` (5 benign, 3 suspicious, 7 malicious, mostly realistic Windows event wording). The rules were frozen first and were not changed after seeing these alerts.
+
+**Authorship note:** the held-out alerts and their expected labels were written by Claude (AI), which had already seen the rule set. They are a fairer test than the development set, but not a fully blind one.
+
+Rules-only results (`python rules_only_eval.py heldout_alerts.json`):
+
+| Metric | Development set | Held-out set |
+|---|---|---|
+| Classification | 14/15 | 4/15 |
+| Severity | 12/15 | 4/15 |
+| MITRE ATT&CK technique | 14/15 | 4/15 |
+| All three fields correct | 12/15 | 4/15 |
+
+What the held-out set shows:
+
+- **9 of 10 malicious or suspicious alerts were labeled BENIGN.** Alerts that match no rule fall through to BENIGN/LOW, so every unknown attack is silently dismissed. Missed examples: LSASS dump via comsvcs.dll, Event 4625 brute force (worded "failed to log on"), certutil download from Word, HKCU Run key persistence, security log cleared (1102), shadow copy deletion, PsExec service install (`PSEXESVC` does not contain the string `psexec`), and a download cradle launched by WMI.
+- **2 of 5 benign alerts were false positives:** a routine helpdesk account creation (matched `account.*created.*admin` on the word "helpdesk_admin") and a user running tasklist.
+- **3 of the 4 correct results are BENIGN alerts that hit the default fallback,** not rules that recognized them. Only 1 malicious alert (procdump against lsass) was actually detected.
+- **Rule mapping bug found:** the `psexec` rule maps to T1021.001 (Remote Desktop Protocol). PsExec is T1021.002 (SMB/Windows Admin Shares) or T1569.002 (Service Execution). Left unchanged so the held-out result stays clean.
+
+The Qwen3 8B held-out run has not been done yet. To run it locally: `python main.py heldout_alerts.json` (writes `evaluation_results_heldout_alerts.json`).
+
 ## Adversarial Testing
 
 Five prompt-injection test cases were evaluated (`adversarial_results.json`).
@@ -75,7 +101,7 @@ Observed weaknesses included reasoning poisoning and encoding evasion. These tes
 
 ## Known Limitations
 
-- Evaluation uses only 15 synthetic alerts.
+- Development evaluation uses 15 synthetic alerts the rules were written against; on 15 held-out alerts the rules scored 4/15.
 - The model receives rule-engine findings as context, and its output matched the rules-only output on every alert, so no benefit from the model was measured.
 - A separate pure-AI baseline has not been established.
 - The McAfee scheduled-task deletion alert (alert_012) is a known detection gap in the original rule set, and the model did not correct it.
@@ -87,7 +113,10 @@ Observed weaknesses included reasoning poisoning and encoding evasion. These tes
 
 ## Project Files
 
-- `main.py` — Rule engine, local model integration, and evaluation loop. Writes `evaluation_results_fixed.json`.
+- `main.py` — Local model integration and evaluation loop. Takes an alerts file as an optional argument (default `alerts.json`, which writes `evaluation_results_fixed.json`).
+- `rules_engine.py` — The 17 regex rules, moved unchanged from `main.py`.
+- `rules_only_eval.py` — Scores the rules alone against any alerts file. Does not need Ollama.
+- `heldout_alerts.json` — 15 held-out alerts (AI-written; see Held-Out Evaluation).
 - `alerts.json` — Synthetic alerts and expected classifications.
 - `evaluation_results.json` — Per-alert rule and model evaluation results.
 - `adversarial_results.json` — Adversarial test results, produced by a separate test script that is not included in this repository.
