@@ -2,6 +2,7 @@
 # Usage: python harness_eval.py heldout_alerts.json --run 1
 #        python harness_eval.py heldout_alerts.json --run 1 --with-rules   (same rule context as main.py)
 #        python harness_eval.py heldout_alerts.json --limit 1              (quick connection test)
+#        python harness_eval.py --rescore harness_heldout_alerts_no_rules_run1.json   (re-read saved replies)
 import argparse
 import json
 import os
@@ -52,18 +53,42 @@ def ask_harness(dsh, prompt, timeout):
     return p.stdout
 
 
-# PARSING: takes the last valid JSON object in the reply and rejects values outside the allowed lists
+# PARSING: takes the last valid JSON object in the reply and rejects values outside the allowed lists.
+# If a reply has raw Windows backslashes (invalid JSON), it retries with them escaped.
 def parse_reply(text):
     for block in reversed(re.findall(r"\{[^{}]*\}", text)):
         try:
             d = json.loads(block)
         except json.JSONDecodeError:
-            continue
+            try:
+                d = json.loads(block.replace("\\", "\\\\"))
+            except json.JSONDecodeError:
+                continue
         if all(k in d for k in FIELDS):
             out = {k: str(d[k]).strip().upper() for k in FIELDS}
             if out["classification"] in CLASSES and out["severity"] in SEVERITIES:
                 return {**out, "evidence": str(d.get("evidence", ""))}
     raise ValueError("no valid JSON verdict in reply")
+
+
+# RESCORE: re-reads the saved replies with the current parser; never calls the model or changes the files
+def rescore(paths):
+    for path in paths:
+        rows = json.loads(Path(path).read_text(encoding="utf-8"))["results"]
+        s = dict.fromkeys((*FIELDS, "all_three", "unreadable", "threats_flagged", "false_alarms"), 0)
+        for r in rows:
+            try:
+                got = parse_reply(r["raw_reply"])
+            except ValueError:
+                s["unreadable"] += 1
+                continue
+            match = [got[k] == r["expected"][k] for k in FIELDS]
+            for k, m in zip(FIELDS, match):
+                s[k] += m
+            s["all_three"] += all(match)
+            if got["classification"] != "BENIGN":
+                s["false_alarms" if r["expected"]["classification"] == "BENIGN" else "threats_flagged"] += 1
+        print(f"{path}: {s}")
 
 
 def main():
@@ -73,7 +98,11 @@ def main():
     ap.add_argument("--with-rules", action="store_true")
     ap.add_argument("--limit", type=int)
     ap.add_argument("--timeout", type=int, default=300)
+    ap.add_argument("--rescore", nargs="+", metavar="FILE")
     args = ap.parse_args()
+
+    if args.rescore:
+        return rescore(args.rescore)
 
     dsh = shutil.which("dsh")
     if not dsh:
