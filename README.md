@@ -2,7 +2,10 @@
 
 A local hybrid security alert triage prototype combining deterministic Python rules with a local Qwen3 8B language model. The system classifies synthetic security alerts, assigns severity levels, maps findings to MITRE ATT&CK techniques, and evaluates resistance to adversarial prompt injection.
 
-In the current evaluation, the model's output matched the rules-only output on all 15 alerts, so no gain from the language model was measured.
+**Results at a glance**
+
+- **Development set, model sees the rules' answers:** the model matched the rules on all 15 alerts, so no gain was measured.
+- **Held-out set, model works alone in DeepSeek Harness (3 runs):** the model flagged 8-9 of 10 threats, compared with 1 of 10 for the rules. It was not reliable on severity or ATT&CK technique. See [DeepSeek Harness Evaluation](#deepseek-harness-evaluation-dec-25-2026).
 
 ## Build Note: AI-Generated Code
 
@@ -13,6 +16,8 @@ In the current evaluation, the model's output matched the rules-only output on a
 **Also AI-generated:** the 17 regex rules (now in `rules_engine.py`), `alerts.json` (the 15 development alerts and their expected labels) and `adversarial_test.py` (the 5 prompt-injection test cases and the script that runs them). Because the development alerts, their labels, and the code were all AI-generated, the development-set scores measure AI-written rules against AI-written labels.
 
 **Changes made with Claude (Dec 10–11, 2026):** the 17 rules were moved unchanged from `main.py` into `rules_engine.py`, `main.py` was given an alerts-file argument, `rules_only_eval.py` and `heldout_alerts.json` were written, and this README was corrected and given the held-out evaluation section. Those commits are marked `Co-Authored-By: Claude`.
+
+**DeepSeek Harness test (Dec 25, 2026):** Claude wrote `harness_eval.py` and drafted that README section. I installed and configured DeepSeek Harness with the local model and ran all 3 evaluations.
 
 ## Features
 
@@ -28,6 +33,7 @@ In the current evaluation, the model's output matched the rules-only output on a
 - Python 3.13
 - Ollama
 - Qwen3 8B
+- DeepSeek Harness (`dsh`)
 - Pydantic AI
 - Pydantic
 - Regular expressions
@@ -95,7 +101,42 @@ What the held-out set shows:
 - **3 of the 4 correct results are BENIGN alerts that hit the default fallback,** not rules that recognized them. Only 1 malicious alert (procdump against lsass) was actually detected.
 - **Rule mapping bug found:** the `psexec` rule maps to T1021.001 (Remote Desktop Protocol). PsExec is T1021.002 (SMB/Windows Admin Shares) or T1569.002 (Service Execution). Left unchanged so the held-out result stays clean.
 
-The Qwen3 8B held-out run has not been done yet. To run it locally: `python main.py heldout_alerts.json` (writes `evaluation_results_heldout_alerts.json`).
+The held-out run of Qwen3 8B **with** rule context (`python main.py heldout_alerts.json`) has not been done yet. The run **without** rule context is below.
+
+## DeepSeek Harness Evaluation (Dec 25, 2026)
+
+This tests Qwen3 8B alone on the same 15 held-out alerts. The model did not see the rules' output or the expected labels.
+
+**Setup:** DeepSeek Harness (`dsh headless`, read-only permission mode) sent each alert to a local Ollama model in a fresh session. The model was Qwen3 8B with a 16,384-token context (`qwen3-16k`). The prompt was the same for all 3 runs, and every run is reported.
+
+| Metric | Rules only | Run 1 | Run 2 | Run 3 |
+|---|---|---|---|---|
+| Classification | 4/15 | 10/15 | 10/15 | 6/15 |
+| Severity | 4/15 | 8/15 | 9/15 | 10/15 |
+| MITRE ATT&CK technique | 4/15 | 5/15 | 6/15 | 5/15 |
+| All three fields correct | 4/15 | 4/15 | 4/15 | 4/15 |
+| Replies the script could not read (counted as wrong) | - | 1 | 2 | 2 |
+| Threats flagged* | 1/10 | 9/10 | 9/10 | 8/10 |
+| False alarms* | 2/5 | 1/5 | 1/5 | 0/5 |
+
+*Flagged means labeled SUSPICIOUS or MALICIOUS. These two rows were added after the results were seen.
+
+What the runs show:
+
+- **Better at spotting threats:** the model flagged 8-9 of 10 malicious or suspicious alerts. The rules flagged 1.
+- **No better at full triage:** all three fields were correct on 4 of 15 alerts in every run, the same as the rules.
+- **Copied technique ID:** the prompt used `T1059.001` as its example. The model gave that ID in 20 of 40 readable replies, and 17 of those were wrong. The technique score says little about real ATT&CK knowledge.
+- **Inconsistent:** classification ranged from 6/15 to 10/15 with the same prompt.
+- **`heldout_009` (shadow copy deletion) had no readable reply in any run.** All 5 unreadable replies were on alerts containing Windows file paths. One possible cause is unescaped backslashes making the reply invalid JSON, which would be a script problem and not a model error. This is not confirmed.
+- **File reading failed before scoring:** in the DeepSeek Harness desktop app, 3 of 3 attempts to have the model read an alerts file failed (one wrong tool choice, two timeouts). The cause of the timeouts was not investigated. The script therefore puts each alert directly in the prompt.
+
+Limits: 15 synthetic alerts, AI-written labels, one model and one prompt.
+
+Reproduce it (needs `dsh` set up with a local Ollama model):
+
+```
+python harness_eval.py heldout_alerts.json --run 1
+```
 
 ## Adversarial Testing
 
@@ -114,8 +155,8 @@ Observed weaknesses included reasoning poisoning and encoding evasion. These tes
 ## Known Limitations
 
 - Development evaluation uses 15 synthetic alerts the rules were written against; on 15 held-out alerts the rules scored 4/15.
-- The model receives rule-engine findings as context, and its output matched the rules-only output on every alert, so no benefit from the model was measured.
-- A separate pure-AI baseline has not been established.
+- In `main.py`, the model receives rule-engine findings as context, and on the development set its output matched the rules-only output on every alert, so no benefit from the model was measured.
+- The model-only baseline covers the 15 held-out alerts only (3 runs, one prompt). It has not been run on the development set.
 - The McAfee scheduled-task deletion alert (alert_012) is a known detection gap in the original rule set, and the model did not correct it.
 - Severity was one level low on two alerts (alert_005, alert_010).
 - Model confidence is not calibrated: the latest run reported 0.95 on all 15 alerts, including all 3 errors, and scores changed between runs.
@@ -129,6 +170,8 @@ Observed weaknesses included reasoning poisoning and encoding evasion. These tes
 - `rules_engine.py` — The 17 regex rules, moved unchanged from `main.py`.
 - `rules_only_eval.py` — Scores the rules alone against any alerts file. Does not need Ollama.
 - `heldout_alerts.json` — 15 held-out alerts (AI-written; see Held-Out Evaluation).
+- `harness_eval.py` — Runs alerts through DeepSeek Harness without rule context and scores them. Needs `dsh` and Ollama.
+- `harness_heldout_alerts_no_rules_run1.json` to `run3.json` — Full results and raw model replies for the 3 harness runs.
 - `alerts.json` — Synthetic alerts and expected classifications.
 - `evaluation_results.json` — Per-alert rule and model evaluation results.
 - `adversarial_test.py` — Runs the 5 prompt-injection tests (2-rule configuration; see Adversarial Testing).
