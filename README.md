@@ -117,7 +117,7 @@ python harness_eval.py --rescore harness_heldout_alerts_no_rules_run1.json harne
 
 ## Who did what
 
-- **AI wrote:** the code, the 17 rules, both alert sets and their answers. Claude also drafted this README.
+- **AI wrote:** the code, the 17 rules, both alert sets and their answers. 
 - **I did:** set up Ollama and DeepSeek Harness with the local model, ran the tests, and checked results against the answers.
 - **Why AI-written code:** I first tried OpenClaw, Hermes and Odysseus. Tool calls to the local model kept failing, so I switched to a direct Python script.
 
